@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Circuit Lab — Le jeu des portes logiques</title>
+<style>
+:root{
+  --bg:#15171b; --panel:#1f2228; --panel2:#2a2e36; --line:#3a3f48;
+  --on:#ffd23f; --onDark:#3a2c00; --off:#8b929c; --unk:#5d636d;
+  --text:#f1f3f5; --muted:#a3a9b2; --good:#4ade80; --bad:#ff6b6b; --brand:#4caf50;
+  --AND:#4da3ff; --OR:#b47cff; --NOT:#ff9f43; --XOR:#ff5c8a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:18px}
+body{display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;cursor:pointer}
+
+/* ---------- En-tête ---------- */
+header{display:flex;align-items:center;gap:18px;padding:10px 22px;background:var(--brand);color:#0f210f;flex:none}
+header h1{margin:0;font-size:24px;font-weight:900;letter-spacing:.5px;white-space:nowrap}
+header .lv{font-size:26px;font-weight:900;background:#0f210f;color:#fff;padding:4px 16px;border-radius:12px;white-space:nowrap}
+header .dots{display:flex;gap:6px}
+header .dots i{width:14px;height:14px;border-radius:50%;background:#0f210f55;display:block}
+header .dots i.done{background:#0f210f}
+header .dots i.cur{background:#fff;box-shadow:0 0 0 3px #0f210f}
+header .sp{flex:1}
+header .pill{background:#0f210f;color:#fff;padding:6px 14px;border-radius:999px;font-weight:800;font-size:20px;white-space:nowrap;border:0}
+header .pill.timer{font-variant-numeric:tabular-nums;min-width:110px;text-align:center}
+header .pill.timer.paused{opacity:.6}
+header .pill.timer.late{background:var(--bad)}
+header .star{color:var(--on)}
+
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* ---------- Accueil ---------- */
+.home{overflow:auto;padding:30px;max-width:1200px;margin:0 auto;width:100%}
+.home h2{font-size:40px;margin:0 0 8px}
+.home p.lead{font-size:22px;color:#d0d4da;line-height:1.5;margin:0 0 22px;max-width:900px}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:26px}
+.how div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;font-size:18px;line-height:1.45}
+.how b{display:block;font-size:22px;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+.tile{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:16px 10px;color:var(--text);text-align:center}
+.tile:hover{border-color:var(--brand)}
+.tile .n{font-size:26px;font-weight:900}
+.tile .k{font-size:14px;color:var(--muted);margin-top:4px}
+.tile .s{margin-top:6px;font-size:18px;min-height:24px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+
+/* ---------- Niveau ---------- */
+.stage{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;padding:14px 14px 0}
+.board{min-height:0;border-radius:18px;border:1px solid var(--line);background:radial-gradient(circle,#2a2e35 1.3px,transparent 1.5px) 0 0/26px 26px,var(--panel);position:relative}
+.board svg{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.goal p{margin:0;font-size:19px;line-height:1.45}
+.legend{display:flex;gap:16px;margin-top:10px;font-size:15px;color:var(--muted);flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}
+.lbl{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px;font-weight:700}
+.pieces{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.piece{touch-action:none;border-radius:14px;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 18%,#1f2228);color:#fff;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+.piece b{font-size:30px;font-weight:900;letter-spacing:1px}
+.piece small{font-size:14px;color:#d8dbe0}
+.piece .cnt{position:absolute;top:6px;right:8px;font-size:15px;font-weight:800;color:var(--c)}
+.piece.sel{box-shadow:0 0 0 4px var(--on);transform:scale(1.04)}
+.piece.empty{opacity:.3}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:0;border-radius:14px;padding:14px 18px;font-weight:800;font-size:20px;background:var(--panel2);color:var(--text)}
+.btn.go{background:var(--good);color:#06240f;flex:1}
+.btn.hint{background:#3d3416;color:var(--on)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.msg{font-weight:700;font-size:18px;line-height:1.4;min-height:0}
+.msg:empty{display:none}
+.msg.ok{color:var(--good)} .msg.bad{color:var(--bad)} .msg.info{color:#8fd0ff}
+.quiz{display:flex;flex-direction:column;gap:10px}
+.quiz button{text-align:left;border:2px solid var(--line);background:var(--panel2);color:#fff;border-radius:14px;padding:12px 14px;font-size:19px;font-weight:600;display:flex;gap:12px;align-items:center}
+.quiz button b{background:var(--on);color:var(--onDark);border-radius:8px;min-width:34px;height:34px;display:grid;place-items:center;font-weight:900}
+.quiz button:hover{border-color:var(--on)}
+.progress{font-size:20px;font-weight:800}
+
+/* ---------- Tableau ---------- */
+.tablewrap{flex:none;padding:14px}
+.table{display:grid;gap:10px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch}
+.table .head{display:flex;flex-direction:column;justify-content:space-around;font-weight:800;color:var(--muted);font-size:16px;padding:8px 4px;min-width:118px;text-align:right}
+.tc{background:var(--panel);border:3px solid var(--line);border-radius:16px;padding:8px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:space-around;gap:6px;position:relative;transition:border-color .15s,transform .15s}
+.tc:hover{border-color:#6b7280}
+.tc.cur{border-color:var(--on);transform:translateY(-3px);box-shadow:0 6px 20px #ffd23f22}
+.tc.ok{background:#173322}
+.tc.ko{background:#3a1c1f}
+.tc .ins{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.chip{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:16px;color:#d8dbe0}
+.chip i{font-style:normal;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:16px;background:#2a2e36;border:2px solid var(--off);color:#cfd3da}
+.chip i.v1{background:var(--on);border-color:var(--on);color:var(--onDark)}
+.sepl{width:80%;height:1px;background:var(--line)}
+.bulbs{display:flex;gap:6px;align-items:center}
+.bulb{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:17px;background:#2a2e36;border:2px solid var(--off);color:var(--off);font-style:normal}
+.bulb.on{background:var(--on);border-color:var(--on);color:var(--onDark);box-shadow:0 0 14px #ffd23faa}
+.bulb.unk{border-style:dashed;border-color:var(--unk);color:var(--unk)}
+.bulb small{display:none}
+.bname{font-size:13px;color:var(--muted);font-weight:700;margin-right:-2px}
+.mk{position:absolute;top:-12px;right:-8px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:18px}
+.mk.ok{background:var(--good);color:#06240f}
+.mk.ko{background:var(--bad);color:#2a0a0a}
+
+/* ---------- SVG ---------- */
+.w{fill:none;stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
+.w.on{stroke:var(--on)}
+.w.off{stroke:var(--off)}
+.w.unk{stroke:var(--unk)}
+.dot.on{fill:var(--on)} .dot.off{fill:var(--off)} .dot.unk{fill:var(--unk)}
+.sw,.slot{cursor:pointer}
+.slot .frame{fill:#ffffff0c;stroke:#cfd3da;stroke-width:3;stroke-dasharray:10 7}
+.slot.target .frame{stroke:var(--on);fill:#ffd23f1a;animation:pulse 1s infinite}
+@keyframes pulse{50%{stroke-opacity:.3}}
+.slot .q{fill:#cfd3da;font-size:40px;font-weight:900}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.hintbox{background:#3d3416;border:2px solid var(--on);color:#fff3c4;border-radius:12px;padding:6px 10px;font-size:15px;line-height:1.3;font-weight:600;font-family:system-ui,sans-serif}
+.hintbox b{color:var(--on)}
+
+/* ---------- Ghost & modal ---------- */
+.ghost{position:fixed;pointer-events:none;z-index:50;transform:translate(-50%,-50%);border:3px solid var(--c);background:color-mix(in srgb,var(--c) 30%,#1f2228);color:#fff;border-radius:14px;padding:12px 18px;font-weight:900;font-size:28px}
+.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:60;padding:20px}
+.modal .in{background:var(--panel);border:3px solid var(--good);border-radius:24px;padding:30px 34px;max-width:640px;width:100%;text-align:center;animation:pop .35s}
+.modal h2{margin:0;font-size:34px}
+.modal .stars{font-size:54px;letter-spacing:8px;margin:6px 0}
+.modal .stars span{display:inline-block;animation:pop .5s both}
+.modal .stars span.no{filter:grayscale(1);opacity:.25}
+.modal .reveal{font-size:18px;color:var(--muted);margin-top:10px}
+.modal .name{font-size:40px;font-weight:900;color:var(--on);margin:4px 0 10px;animation:pop .6s .3s both}
+.modal p{font-size:21px;line-height:1.45;color:#e2e5e9;margin:0 0 20px}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.keys{color:#5f6670;font-size:13px;text-align:center;padding:0 0 8px;flex:none}
+.keys kbd{background:#2a2e36;border-radius:4px;padding:1px 6px;color:#b5bac2}
+@media (max-height:820px){
+  .goal p{font-size:16px}.legend{margin-top:6px;font-size:13px}
+  .box{padding:10px 12px}.side{gap:8px}
+  .piece{padding:6px 4px}.piece b{font-size:24px}.piece small{font-size:12px}
+  .btn{padding:10px 14px;font-size:18px}
+  .tablewrap{padding:10px 14px}.tc{padding:6px 4px}.bulb{width:28px;height:28px;font-size:15px}
+  header{padding:6px 18px}
+}
+.finale{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#2a3a1f 0%,#0c0e10 70%);overflow:hidden}
+.finale canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.finale .card{position:relative;z-index:1;text-align:center;max-width:900px;padding:20px}
+.finale .trophy{font-size:140px;line-height:1;display:inline-block;animation:drop 1s cubic-bezier(.2,1.6,.4,1) both,float 3s 1s ease-in-out infinite}
+.finale h2{font-size:64px;margin:10px 0 4px;font-weight:900;background:linear-gradient(90deg,#ffd23f,#ff9f43,#ff5c8a,#b47cff,#4da3ff,#ffd23f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pop .6s .4s both,shine 4s linear infinite}
+.finale .sub{font-size:26px;color:#e2e5e9;margin:0 0 18px;animation:pop .6s .7s both}
+.finale .score{display:flex;gap:16px;justify-content:center;margin-bottom:20px;animation:pop .6s .9s both}
+.finale .score div{background:#1f2228cc;border:2px solid var(--line);border-radius:18px;padding:12px 24px;font-size:20px;color:var(--muted)}
+.finale .score b{display:block;font-size:42px;color:var(--on)}
+.finale .learned{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:26px}
+.finale .learned span{background:#1f2228;border:2px solid var(--c);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:18px;animation:pop .5s both}
+@keyframes drop{0%{transform:translateY(-300px) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes float{50%{transform:translateY(-14px) rotate(4deg)}}
+@keyframes shine{to{background-position:300% 0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ Circuit Lab</h1>
+  <span class="lv" id="hLevel" style="display:none"></span>
+  <span class="dots" id="hDots"></span>
+  <span class="sp"></span>
+  <button class="pill timer" id="hTimer" title="Cliquer pour mettre en pause">⏱ 10:00</button>
+  <span class="pill"><span class="star">⭐</span> <span id="hStars">0</span></span>
+  <button class="pill" id="hHome" style="display:none">☰ Niveaux</button>
+</header>
+<main id="app"></main>
+<div class="keys" id="keys" style="display:none">Raccourcis prof : <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>S</kbd> interrupteurs · <kbd>1</kbd>–<kbd>4</kbd> choisir une pièce puis le n° de case · <kbd>Entrée</kbd> vérifier · <kbd>I</kbd> indice · <kbd>V</kbd> vider · <kbd>N</kbd> niveau suivant</div>
+
+<script>
+/* ================= Portes ================= */
+const GATES={
+  AND:{n:2,c:'var(--AND)',hex:'#4da3ff',desc:'1 si les DEUX entrées sont à 1'},
+  OR: {n:2,c:'var(--OR)', hex:'#b47cff',desc:'1 si AU MOINS UNE entrée est à 1'},
+  NOT:{n:1,c:'var(--NOT)',hex:'#ff9f43',desc:'inverse : 0 → 1 et 1 → 0'},
+  XOR:{n:2,c:'var(--XOR)',hex:'#ff5c8a',desc:'1 si les deux entrées sont DIFFÉRENTES'}
+};
+const HINT={
+  AND:"doit donner <b>1</b> seulement si ses <b>DEUX</b> fils d'entrée sont allumés.",
+  OR:"doit donner <b>1</b> dès qu'<b>AU MOINS UN</b> fil d'entrée est allumé.",
+  NOT:"doit <b>inverser</b> le signal : allumé → éteint, éteint → allumé.",
+  XOR:"doit donner <b>1</b> quand ses deux fils d'entrée sont <b>DIFFÉRENTS</b>."
+};
+function evalGate(t,a){
+  if(a.some(v=>v==null)) return null;
+  switch(t){case'AND':return a[0]&a[1];case'OR':return a[0]|a[1];case'NOT':return a[0]?0:1;case'XOR':return a[0]^a[1];}
+  return null;
+}
+
+/* ================= Circuits ================= */
+const COLX=c=>100+c*230;
+const I=(id,col,y,name)=>({id,kind:'in',col,y,name});
+const G=(id,type,col,y,from)=>({id,kind:'gate',type,col,y,from});
+const O=(id,col,y,name,from)=>({id,kind:'out',col,y,name,from});
+const C={
+  NOT_L:()=>[I('a',0,100,'A'),G('g','NOT',1,100,['a']),O('s',2,100,'',['g'])],
+  AND_L:()=>[I('a',0,70,'A'),I('b',0,130,'B'),G('g','AND',1,100,['a','b']),O('s',2,100,'',['g'])],
+  OR_L: ()=>[I('a',0,70,'A'),I('b',0,130,'B'),G('g','OR',1,100,['a','b']),O('s',2,100,'',['g'])],
+  XOR:  ()=>[I('a',0,60,'A'),I('b',0,220,'B'),
+             G('nb','NOT',1,110,['b']),G('na','NOT',1,170,['a']),
+             G('g1','AND',2,85,['a','nb']),G('g2','AND',2,195,['na','b']),
+             G('or','OR',3,140,['g1','g2']),O('s',4,140,'',['or'])],
+  XNOR: ()=>[I('a',0,60,'A'),I('b',0,120,'B'),
+             G('na','NOT',1,170,['a']),G('nb','NOT',1,230,['b']),
+             G('g1','AND',2,75,['a','b']),G('g2','AND',2,200,['na','nb']),
+             G('or','OR',3,137,['g1','g2']),O('s',4,137,'',['or'])],
+  MUX:  ()=>[I('a',0,60,'A'),I('sel',0,130,'S'),I('b',0,210,'B'),
+             G('ns','NOT',1,130,['sel']),
+             G('g1','AND',2,75,['a','ns']),G('g2','AND',2,195,['sel','b']),
+             G('or','OR',3,135,['g1','g2']),O('y',4,135,'',['or'])],
+  MAJ:  ()=>[I('a',0,55,'A'),I('b',0,115,'B'),I('c',0,235,'C'),
+             G('g1','AND',1,85,['a','b']),G('g2','AND',1,175,['a','c']),G('g3','AND',1,265,['b','c']),
+             G('o1','OR',2,130,['g1','g2']),G('o2','OR',3,200,['o1','g3']),O('m',4,200,'',['o2'])],
+  HA:   ()=>[I('a',0,60,'A'),I('b',0,120,'B'),
+             G('nb','NOT',1,190,['b']),G('na','NOT',1,250,['a']),
+             G('gc','AND',2,75,['a','b']),G('s1','AND',2,175,['a','nb']),G('s2','AND',2,265,['na','b']),
+             G('or','OR',3,220,['s1','s2']),O('c',4,75,'①',['gc']),O('s',4,220,'②',['or'])],
+  FA:   ()=>[I('a',0,50,'A'),I('b',0,110,'B'),I('cin',0,170,'C'),
+             G('x1','XOR',1,80,['a','b']),
+             G('x2','XOR',2,125,['x1','cin']),G('ac','AND',2,205,['x1','cin']),G('ab','AND',2,290,['a','b']),
+             G('or','OR',3,260,['ac','ab']),O('s',4,125,'①',['x2']),O('co',4,260,'②',['or'])]
+};
+
+/* ================= Niveaux ================= */
+const LEVELS=[
+ {mode:'learn',c:'NOT_L',gate:'NOT',
+  goal:"Voici la porte <b>NOT</b>. Clique sur l'interrupteur <b>A</b> pour l'allumer et l'éteindre, et regarde l'ampoule.",
+  q:"Que fait la porte NOT ?",opts:["Elle recopie l'entrée","Elle inverse l'entrée","Elle reste toujours allumée"],ok:1,
+  name:"La porte NOT",rule:"NOT (NON) inverse : si l'entrée est allumée, la sortie est éteinte, et inversement."},
+ {mode:'learn',c:'AND_L',gate:'AND',
+  goal:"Voici la porte <b>AND</b>. Essaie les 4 combinaisons des interrupteurs <b>A</b> et <b>B</b>.",
+  q:"Quand l'ampoule s'allume-t-elle ?",opts:["Dès qu'un interrupteur est allumé","Quand A et B sont TOUS LES DEUX allumés","Quand A et B sont différents"],ok:1,
+  name:"La porte AND",rule:"AND (ET) donne 1 seulement si toutes ses entrées valent 1."},
+ {mode:'learn',c:'OR_L',gate:'OR',
+  goal:"Voici la porte <b>OR</b>. Essaie les 4 combinaisons des interrupteurs <b>A</b> et <b>B</b>.",
+  q:"Quand l'ampoule s'allume-t-elle ?",opts:["Dès qu'AU MOINS UN interrupteur est allumé","Seulement quand A et B sont allumés","Jamais"],ok:0,
+  name:"La porte OR",rule:"OR (OU) donne 1 dès qu'au moins une entrée vaut 1."},
+ {mode:'puzzle',c:'XOR',slots:['or'],inv:{OR:1,AND:1},
+  goal:"Une porte a disparu ! Choisis la bonne pièce et pose-la dans la <b>case 1</b> : l'ampoule doit faire exactement comme dans le tableau en bas.",
+  name:"XOR — le OU exclusif",rule:"L'ampoule s'allume quand A et B sont <b>différents</b>. Ce circuit existe aussi en une seule porte : <b>XOR</b>."},
+ {mode:'puzzle',c:'XNOR',slots:['g2','or'],inv:{AND:1,OR:1},
+  goal:"Deux portes ont disparu. Quelle pièce va dans la <b>case 1</b>, laquelle dans la <b>case 2</b> ?",
+  name:"XNOR — le détecteur d'égalité",rule:"L'ampoule s'allume quand A et B sont <b>pareils</b> (tous les deux à 0 ou tous les deux à 1). C'est l'inverse du XOR."},
+ {mode:'puzzle',c:'MUX',slots:['ns','or'],inv:{NOT:1,OR:1,AND:1},
+  goal:"Nouvel interrupteur : <b>S</b>. Regarde bien ce qui change quand on l'allume… Deux portes manquent.",
+  name:"Le multiplexeur (aiguillage)",rule:"S choisit quelle entrée passe : <b>S = 0 → la sortie recopie A</b>, <b>S = 1 → elle recopie B</b>. Un processeur s'en sert pour choisir ses données."},
+ {mode:'puzzle',c:'MAJ',slots:['g3','o2'],inv:{AND:1,OR:2},free:['g3'],
+  goal:"Trois interrupteurs cette fois ! Deux portes manquent. Un indice est déjà affiché sur le circuit.",
+  name:"La majorité (le vote)",rule:"L'ampoule s'allume si <b>au moins 2 interrupteurs sur 3</b> sont allumés, comme un vote à main levée !"},
+ {mode:'puzzle',c:'HA',slots:['gc','or'],inv:{AND:1,OR:1},
+  goal:"Ce circuit a <b>DEUX ampoules</b> (① et ②). Les deux doivent correspondre au tableau.",
+  name:"Le demi-additionneur",rule:"Il calcule <b>A + B en binaire</b> : l'ampoule ② est la somme, l'ampoule ① la retenue. Exemple : 1 + 1 = <b>10</b> en binaire."},
+ {mode:'puzzle',c:'FA',slots:['x2','ac','or'],inv:{XOR:1,AND:1,OR:1},free:['x2'],
+  goal:"Dernier défi ! Trois portes manquent et deux ampoules à régler. Nouvelle pièce : <b>XOR</b> (1 quand ses deux entrées sont différentes).",
+  name:"L'additionneur complet",rule:"Il calcule <b>A + B + C</b> en binaire. En branchant 64 additionneurs à la suite, on obtient l'additionneur d'un processeur 64 bits !"}
+];
+
+/* ================= Sauvegarde ================= */
+const KEY='circuitlab_v2';
+let save={stars:{}};
+try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY))||{});}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}};
+const totalStars=()=>Object.values(save.stars).reduce((a,b)=>a+b,0);
+
+/* ================= Chrono ================= */
+const TIMER={left:600,running:false,started:false,id:null};
+function fmt(s){const a=Math.abs(s);return (s<0?'-':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0');}
+function drawTimer(){const e=document.getElementById('hTimer');e.textContent=(TIMER.running||!TIMER.started?'⏱ ':'⏸ ')+fmt(TIMER.left);e.classList.toggle('paused',TIMER.started&&!TIMER.running);e.classList.toggle('late',TIMER.left<=60);}
+function startTimer(){ if(TIMER.started) return; TIMER.started=true; TIMER.running=true; tick(); }
+function tick(){ clearInterval(TIMER.id); TIMER.id=setInterval(()=>{ if(TIMER.running){TIMER.left--;drawTimer();} },1000); drawTimer(); }
+document.getElementById('hTimer').onclick=()=>{ if(!TIMER.started){startTimer();return;} TIMER.running=!TIMER.running; drawTimer(); };
+
+/* ================= État ================= */
+const app=document.getElementById('app');
+let S=null;
+const rowInputs=(ins,r)=>{const o={};ins.forEach((n,k)=>o[n.id]=(r>>(ins.length-1-k))&1);return o;};
+const curRow=()=>{let r=0;S.ins.forEach(n=>r=(r<<1)|S.inputs[n.id]);return r;};
+const used=t=>Object.values(S.placed).filter(x=>x===t).length;
+const left=t=>(S.L.inv[t]||0)-used(t);
+
+function simulate(nodes,inputs,placed,useSol){
+  const by={};nodes.forEach(n=>by[n.id]=n);const val={};
+  const v=id=>{ if(id in val)return val[id]; const n=by[id]; let r;
+    if(n.kind==='in') r=inputs[id];
+    else if(n.kind==='out') r=v(n.from[0]);
+    else { const t=n.kind==='gate'?n.type:(useSol?n.sol:placed[n.id]); r=t?evalGate(t,n.from.map(v)):null; }
+    return val[id]=r; };
+  nodes.forEach(n=>v(n.id)); return val;
+}
+
+function header(){
+  document.getElementById('hStars').textContent=totalStars()+' / '+LEVELS.length*3;
+  const lv=document.getElementById('hLevel');
+  lv.style.display=S?'':'none'; if(S) lv.textContent=`Niveau ${S.i+1} / ${LEVELS.length}`;
+  document.getElementById('hHome').style.display=S?'':'none';
+  document.getElementById('keys').style.display=S?'':'none';
+  document.getElementById('hDots').innerHTML=S?LEVELS.map((_,i)=>`<i class="${i===S.i?'cur':save.stars[i]?'done':''}"></i>`).join(''):'';
+}
+
+/* ================= Accueil ================= */
+function showHome(){
+  S=null; header();
+  app.innerHTML=`<div class="home">
+    <h2>Le labo des circuits logiques</h2>
+    <p class="lead">Des portes logiques ont disparu des circuits ! Votez pour la bonne pièce et la bonne case : il faut que les ampoules s'allument exactement comme dans le tableau.</p>
+    <div class="how">
+      <div><b>🟡 1 = allumé</b>Un fil jaune transporte du courant (1). Un fil gris n'en transporte pas (0).</div>
+      <div><b>🖱️ On teste</b>On clique sur les interrupteurs A, B… ou sur une colonne du tableau pour voir le courant circuler.</div>
+      <div><b>🗳️ On vote</b>Quelle pièce (AND, OR, NOT…) dans quelle case (1, 2, 3) ? Moins on utilise d'indices, plus on gagne d'étoiles ⭐.</div>
+    </div>
+    <div class="grid">${LEVELS.map((L,i)=>`<button class="tile" data-l="${i}"><div class="n">Niveau ${i+1}</div><div class="k">${L.mode==='learn'?'Découverte':'Puzzle'}</div><div class="s">${save.stars[i]?'⭐'.repeat(save.stars[i]):''}</div></button>`).join('')}</div>
+    <div class="row">
+      <button class="btn go" id="start" style="flex:none;font-size:24px;padding:16px 30px">▶ Commencer (10 min)</button>
+      <button class="btn" id="resetAll">↺ Remettre à zéro</button>
+    </div>
+  </div>`;
+  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{startTimer();startLevel(+b.dataset.l);});
+  document.getElementById('start').onclick=()=>{startTimer();startLevel(0);};
+  document.getElementById('resetAll').onclick=()=>{save.stars={};persist();clearInterval(TIMER.id);Object.assign(TIMER,{left:600,running:false,started:false});drawTimer();showHome();};
+}
+
+/* ================= Niveau ================= */
+function startLevel(i){
+  const L=LEVELS[i], slots=L.slots||[];
+  const nodes=C[L.c]().map(n=>slots.includes(n.id)?{...n,kind:'slot',sol:n.type,num:slots.indexOf(n.id)+1}:n);
+  const ins=nodes.filter(n=>n.kind==='in'), outs=nodes.filter(n=>n.kind==='out');
+  const rows=1<<ins.length, inputs={}; ins.forEach(n=>inputs[n.id]=0);
+  const expected=[]; for(let r=0;r<rows;r++){const v=simulate(nodes,rowInputs(ins,r),{},true);expected.push(outs.map(o=>v[o.id]));}
+  S={i,L,nodes,ins,outs,rows,inputs,expected,placed:{},sel:null,hints:[...(L.free||[])],paid:0,fails:0,
+     marks:{},busy:false,msg:'',mc:'',seen:Array(rows).fill(null),quizWrong:[],won:false};
+  header(); render();
+}
+
+/* ---------- géométrie ---------- */
+function geom(n){
+  const x=COLX(n.col);
+  if(n.kind==='in') return {x,out:[x+64,n.y]};
+  if(n.kind==='out') return {x,ins:[[x,n.y]]};
+  const k=GATES[n.kind==='slot'?n.sol:n.type].n, w=110, h=k===1?46:76;
+  return {x,w,h,out:[x+w,n.y],ins:k===1?[[x,n.y]]:[[x,n.y-15],[x,n.y+15]]};
+}
+const cls=v=>v===1?'on':v===0?'off':'unk';
+
+function svg(){
+  const {nodes}=S, val=simulate(nodes,S.inputs,S.placed,false);
+  const by={};nodes.forEach(n=>by[n.id]=n);
+  const lane={},cols={};
+  nodes.forEach(n=>{ if(nodes.some(m=>m.from&&m.from.includes(n.id))) (cols[n.col]=cols[n.col]||[]).push(n); });
+  Object.values(cols).forEach(a=>a.sort((p,q)=>p.y-q.y).forEach((n,k)=>lane[n.id]=k));
+  let wires='',dots='',parts='',bubbles='',badges='';
+  const groups={};
+  // fils : d'abord les éteints, puis les allumés par-dessus
+  const list=[];
+  nodes.forEach(n=>{ if(!n.from)return; const g=geom(n);
+    n.from.forEach((src,k)=>{ const [sx,sy]=geom(by[src]).out, [tx,ty]=g.ins[k], mx=sx+26+lane[src]*16, c=cls(val[src]);
+      (groups[src]=groups[src]||{mx,sy,c,ys:[]}).ys.push(ty);
+      list.push({c,d:`M${sx} ${sy} H${mx} V${ty} H${tx}`}); });
+  });
+  list.sort((a,b)=>(a.c==='on')-(b.c==='on')).forEach(w=>wires+=`<path class="w ${w.c}" d="${w.d}" ${w.c==='on'?'filter="url(#glow)"':''}/>`);
+  Object.values(groups).forEach(g=>{ if(g.ys.length<2)return; const all=[g.sy,...g.ys],mn=Math.min(...all),mx=Math.max(...all);
+    [...new Set(all)].forEach(y=>{ if(y>mn&&y<mx) dots+=`<circle class="dot ${g.c}" cx="${g.mx}" cy="${y}" r="7"/>`; }); });
+  let minY=Infinity, maxBub=-Infinity;
+  nodes.forEach(n=>{
+    const g=geom(n), v=val[n.id];
+    if(n.kind==='in'){
+      const on=v===1;
+      parts+=`<g class="sw" data-in="${n.id}">
+        <rect x="${g.x}" y="${n.y-23}" width="64" height="46" rx="12" fill="${on?'#ffd23f':'#2a2e36'}" stroke="${on?'#ffd23f':'#8b929c'}" stroke-width="3" ${on?'filter="url(#glow)"':''}/>
+        <text x="${g.x+32}" y="${n.y+1}" text-anchor="middle" dominant-baseline="central" font-size="28" font-weight="900" fill="${on?'#3a2c00':'#cfd3da'}">${v}</text></g>
+        <text x="${g.x-14}" y="${n.y+1}" text-anchor="end" dominant-baseline="central" font-size="30" font-weight="900" fill="#f1f3f5">${n.name}</text>`;
+    } else if(n.kind==='out'){
+      const cx=g.x+44, r=26, on=v===1;
+      let rays=''; if(on) for(let k=0;k<8;k++){const a=k*Math.PI/4;rays+=`<line x1="${cx+Math.cos(a)*(r+7)}" y1="${n.y+Math.sin(a)*(r+7)}" x2="${cx+Math.cos(a)*(r+17)}" y2="${n.y+Math.sin(a)*(r+17)}" stroke="#ffd23f" stroke-width="4" stroke-linecap="round"/>`;}
+      parts+=`<line x1="${g.x}" y1="${n.y}" x2="${cx-r}" y2="${n.y}" class="w ${cls(v)}"/>${rays}
+        <circle cx="${cx}" cy="${n.y}" r="${r}" fill="${on?'#ffd23f':'#2a2e36'}" stroke="${on?'#ffd23f':v===0?'#8b929c':'#5d636d'}" stroke-width="3" ${on?'filter="url(#glow)"':''}/>
+        <text x="${cx}" y="${n.y+1}" text-anchor="middle" dominant-baseline="central" font-size="24" font-weight="900" fill="${on?'#3a2c00':'#8b929c'}">${v==null?'?':v}</text>
+        ${n.name?`<text x="${cx+r+24}" y="${n.y+1}" dominant-baseline="central" font-size="28" font-weight="900" fill="#f1f3f5">${n.name}</text>`:''}`;
+    } else {
+      const t=n.kind==='gate'?n.type:S.placed[n.id];
+      const top=n.y-g.h/2; minY=Math.min(minY,top);
+      if(n.kind==='slot' && !t){
+        const target=S.sel && GATES[S.sel].n===GATES[n.sol].n;
+        parts+=`<g class="slot ${target?'target':''}" data-slot="${n.id}">
+          <rect class="frame" x="${g.x}" y="${top}" width="${g.w}" height="${g.h}" rx="12"/>
+          <text class="q" x="${g.x+g.w/2}" y="${n.y+2}" text-anchor="middle" dominant-baseline="central">?</text></g>`;
+      } else {
+        const hx=GATES[t].hex;
+        parts+=`<g ${n.kind==='slot'?`class="slot" data-slot="${n.id}"`:''}>
+          <rect x="${g.x}" y="${top}" width="${g.w}" height="${g.h}" rx="12" fill="${hx}2e" stroke="${hx}" stroke-width="4"/>
+          <text x="${g.x+g.w/2}" y="${n.y+1}" text-anchor="middle" dominant-baseline="central" font-size="${g.h<50?26:30}" font-weight="900" fill="#fff" letter-spacing="1">${t}</text></g>`;
+      }
+      // valeur de sortie de la porte
+      const [ox,oy]=g.out;
+      badges+=`<circle cx="${ox+1}" cy="${oy}" r="12" fill="${v===1?'#ffd23f':'#2a2e36'}" stroke="${v===1?'#ffd23f':v===0?'#8b929c':'#5d636d'}" stroke-width="2.5"/>
+        <text x="${ox+1}" y="${oy+1}" text-anchor="middle" dominant-baseline="central" font-size="15" font-weight="900" fill="${v===1?'#3a2c00':'#aab0b8'}">${v==null?'?':v}</text>`;
+      if(n.kind==='slot'){
+        parts+=`<g pointer-events="none"><circle cx="${g.x}" cy="${top}" r="17" fill="#ffd23f" stroke="#15171b" stroke-width="3"/>
+          <text x="${g.x}" y="${top+1}" text-anchor="middle" dominant-baseline="central" font-size="20" font-weight="900" fill="#3a2c00">${n.num}</text></g>`;
+        if(S.hints.includes(n.id)){
+          const bx=g.x-70, bw=250, bh=78;
+          const hit=y=>nodes.some(m=>{ if(m===n||(m.kind!=='gate'&&m.kind!=='slot'))return false; const q=geom(m);
+            return bx<q.x+q.w && bx+bw>q.x && y<m.y+q.h/2 && y+bh>m.y-q.h/2; });
+          let by0=top-bh-8; if(hit(by0)) by0=top+g.h+8;
+          minY=Math.min(minY,by0); maxBub=Math.max(maxBub,by0+bh);
+          bubbles+=`<foreignObject x="${bx}" y="${by0}" width="${bw}" height="${bh}"><div xmlns="http://www.w3.org/1999/xhtml" class="hintbox">💡 Case ${n.num} : ${HINT[n.sol]}</div></foreignObject>`;
+        }
+      }
+    }
+  });
+  const maxC=Math.max(...nodes.map(n=>n.col)), ys=nodes.map(n=>n.y);
+  const hasName=S.outs.some(o=>o.name);
+  const y0=Math.min(minY, Math.min(...ys)-40)-24, x0=24, w=COLX(maxC)+(hasName?150:100)-x0, h=Math.max(Math.max(...ys)+60,maxBub+16)-y0;
+  return `<svg viewBox="${x0} ${y0} ${w} ${h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,-apple-system,Segoe UI,sans-serif">
+    <defs><filter id="glow" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    ${wires}${dots}${parts}${badges}${bubbles}</svg>`;
+}
+
+/* ---------- tableau ---------- */
+function bulbs(vals){
+  const multi=S.outs.length>1;
+  return `<div class="bulbs">${vals.map((v,k)=>`${multi?`<span class="bname">${S.outs[k].name}</span>`:''}<i class="bulb ${v===1?'on':v==null?'unk':''}">${v==null?'?':v}</i>`).join('')}</div>`;
+}
+function table(){
+  const learn=S.L.mode==='learn', cr=curRow();
+  const complete=S.nodes.every(n=>n.kind!=='slot'||S.placed[n.id]);
+  let h=`<div class="table"><div class="head"><span>Interrupteurs</span><span>${learn?'Ampoule':'Ce qu\'il faut'}</span>${learn?'':'<span>Votre circuit</span>'}</div>`;
+  for(let r=0;r<S.rows;r++){
+    const inp=rowInputs(S.ins,r);
+    let mk=S.marks[r]||'', extra='';
+    if(learn){
+      extra=bulbs(S.seen[r]||S.outs.map(()=>null));
+    } else {
+      const v=simulate(S.nodes,inp,S.placed,false), mine=S.outs.map(o=>v[o.id]);
+      if(!mk && complete) mk=mine.every((m,k)=>m===S.expected[r][k])?'ok':'ko';
+      extra=bulbs(S.expected[r])+`<div class="sepl"></div>`+bulbs(mine);
+    }
+    h+=`<div class="tc ${r===cr?'cur':''} ${mk}" data-row="${r}">
+      <div class="ins">${S.ins.map(n=>`<span class="chip">${n.name}<i class="v${inp[n.id]}">${inp[n.id]}</i></span>`).join('')}</div>
+      <div class="sepl"></div>${extra}
+      ${mk?`<span class="mk ${mk}">${mk==='ok'?'✓':'✗'}</span>`:''}</div>`;
+  }
+  return h+'</div>';
+}
+
+/* ---------- rendu ---------- */
+function render(){
+  const {L}=S, learn=L.mode==='learn';
+  if(learn){ const r=curRow(); const v=simulate(S.nodes,S.inputs,{},false); S.seen[r]=S.outs.map(o=>v[o.id]); }
+  const nSeen=S.seen.filter(Boolean).length;
+  let side=`<div class="box goal"><p>${L.goal}</p>
+    <div class="legend"><span><i class="bulb on" style="width:22px;height:22px;font-size:12px">1</i> allumé (courant)</span><span><i class="bulb" style="width:22px;height:22px;font-size:12px">0</i> éteint</span></div></div>`;
+  if(learn){
+    if(nSeen<S.rows) side+=`<div class="box"><div class="lbl">Combinaisons essayées</div><div class="progress">${nSeen} / ${S.rows} ${'🟡'.repeat(nSeen)}${'⚪'.repeat(S.rows-nSeen)}</div></div>`;
+    else side+=`<div class="box"><div class="lbl">🗳️ Vote de la classe</div><div style="font-size:21px;font-weight:800;margin-bottom:10px">${L.q}</div>
+      <div class="quiz">${L.opts.map((o,k)=>`<button data-opt="${k}" ${S.quizWrong.includes(k)?'disabled style="opacity:.35"':''}><b>${k+1}</b>${o}</button>`).join('')}</div></div>`;
+  } else {
+    side+=`<div class="box"><div class="lbl">Pièces disponibles</div><div class="pieces">${Object.keys(L.inv).map((t,k)=>`<button class="piece ${S.sel===t?'sel':''} ${left(t)<=0?'empty':''}" style="--c:${GATES[t].c}" data-piece="${t}"><span class="cnt">×${left(t)}</span><b>${t}</b><small>${GATES[t].desc}</small></button>`).join('')}</div></div>
+    <div class="box"><div class="btns">
+      <button class="btn go" id="check" ${S.busy?'disabled':''}>▶ Vérifier</button>
+      <button class="btn hint" id="hint" ${S.busy?'disabled':''}>💡 Indice</button>
+      <button class="btn" id="clear" ${S.busy?'disabled':''} title="Vider le circuit">↺</button></div></div>`;
+  }
+  side+=`<div class="msg ${S.mc}" id="msg">${S.msg}</div>`;
+  app.innerHTML=`<div class="stage"><div class="board" id="board">${svg()}</div><div class="side">${side}</div></div><div class="tablewrap">${table()}</div>`;
+  bind();
+  if(learn && nSeen===S.rows && !S.announced){ S.announced=true; }
+}
+function say(m,c){ S.msg=m; S.mc=c||''; const e=document.getElementById('msg'); if(e){e.innerHTML=m;e.className='msg '+(c||'');} }
+
+/* ================= Interactions ================= */
+function toggleInput(id){ if(S.busy||S.won)return; S.inputs[id]^=1; S.marks={}; render(); }
+function bind(){
+  app.querySelectorAll('[data-in]').forEach(e=>e.onclick=()=>toggleInput(e.dataset.in));
+  app.querySelectorAll('[data-slot]').forEach(e=>e.onclick=()=>{ if(!S.busy) clickSlot(e.dataset.slot); });
+  app.querySelectorAll('[data-row]').forEach(e=>e.onclick=()=>{ if(S.busy)return; Object.assign(S.inputs,rowInputs(S.ins,+e.dataset.row)); S.marks={}; render(); });
+  app.querySelectorAll('[data-piece]').forEach(p=>p.addEventListener('pointerdown',ev=>pieceDown(ev,p.dataset.piece)));
+  app.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>answer(+b.dataset.opt));
+  const q=id=>document.getElementById(id);
+  if(q('check')) q('check').onclick=check;
+  if(q('hint')) q('hint').onclick=hint;
+  if(q('clear')) q('clear').onclick=()=>{ S.placed={}; S.sel=null; S.marks={}; say(''); render(); };
+}
+
+function selectPiece(t){
+  if(S.busy) return;
+  if(S.sel===t){ S.sel=null; render(); return; }
+  if(left(t)<=0){ say(`Plus de pièce ${t} : clique sur une pièce posée pour la retirer.`,'bad'); return; }
+  S.sel=t; say(`${t} sélectionnée : clique maintenant sur une case <b>?</b>`,'info'); render();
+}
+function place(id,t){
+  const n=S.nodes.find(x=>x.id===id);
+  if(GATES[t].n!==GATES[n.sol].n){ say(`${t} a ${GATES[t].n} entrée${GATES[t].n>1?'s':''}, mais la case ${n.num} en a ${GATES[n.sol].n}. Essaie une autre case !`,'bad'); shake(id); render(); return; }
+  if(S.placed[id]===t){ S.sel=null; render(); return; }
+  if(left(t)<=0){ say(`Plus de pièce ${t} disponible.`,'bad'); return; }
+  S.placed[id]=t; S.sel=null; S.marks={};
+  const done=S.nodes.every(x=>x.kind!=='slot'||S.placed[x.id]);
+  say(done?'Toutes les cases sont remplies. Regardez le tableau, puis <b>Vérifier</b> !':`${t} posée dans la case ${n.num}.`,'info');
+  render();
+}
+function clickSlot(id){
+  if(S.sel){ place(id,S.sel); return; }
+  if(S.placed[id]){ const t=S.placed[id]; delete S.placed[id]; S.marks={}; say(`${t} retirée de la case ${S.nodes.find(x=>x.id===id).num}.`,'info'); render(); return; }
+  say('Choisis d\'abord une pièce à droite 👉 (ou fais-la glisser sur la case).','info');
+}
+function shake(id){ setTimeout(()=>{const e=document.querySelector(`[data-slot="${id}"]`); if(e){e.classList.add('shake');setTimeout(()=>e.classList.remove('shake'),400);}},0); }
+
+function pieceDown(ev,t){
+  if(S.busy) return; ev.preventDefault();
+  const d={t,x:ev.clientX,y:ev.clientY,ghost:null};
+  const move=e=>{
+    if(!d.ghost && Math.hypot(e.clientX-d.x,e.clientY-d.y)>8 && left(t)>0){
+      d.ghost=document.createElement('div'); d.ghost.className='ghost'; d.ghost.style.setProperty('--c',GATES[t].c); d.ghost.textContent=t; document.body.appendChild(d.ghost);
+      S.sel=t; document.querySelectorAll('.slot').forEach(s=>{const n=S.nodes.find(x=>x.id===s.dataset.slot); if(!S.placed[n.id]&&GATES[n.sol].n===GATES[t].n) s.classList.add('target');});
+    }
+    if(d.ghost){ d.ghost.style.left=e.clientX+'px'; d.ghost.style.top=e.clientY+'px'; }
+  };
+  const up=e=>{
+    ['pointermove','pointerup','pointercancel'].forEach((k,i)=>document.removeEventListener(k,i?up:move));
+    if(d.ghost){ d.ghost.remove(); const el=document.elementFromPoint(e.clientX,e.clientY), s=el&&el.closest&&el.closest('[data-slot]');
+      if(s) place(s.dataset.slot,t); else { S.sel=null; render(); } }
+    else selectPiece(t);
+  };
+  document.addEventListener('pointermove',move); document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
+}
+
+function hint(){
+  if(S.busy) return;
+  const slots=S.nodes.filter(n=>n.kind==='slot');
+  // priorité : case vide ou fausse sans indice
+  let n=slots.find(x=>!S.hints.includes(x.id)&&S.placed[x.id]!==x.sol) || slots.find(x=>!S.hints.includes(x.id));
+  if(!n){ say('Tous les indices sont déjà affichés sur le circuit.','info'); return; }
+  S.hints.push(n.id); S.paid++;
+  say(`💡 Indice affiché au-dessus de la case ${n.num}.`,'info'); render();
+}
+
+function check(){
+  if(S.busy) return;
+  const empty=S.nodes.filter(n=>n.kind==='slot'&&!S.placed[n.id]);
+  if(empty.length){ say(`Il reste ${empty.length>1?'les cases':'la case'} ${empty.map(n=>n.num).join(' et ')} à remplir.`,'bad'); empty.forEach(n=>shake(n.id)); return; }
+  S.busy=true; S.marks={}; let r=0, wrong=0; say('⚙️ On teste toutes les combinaisons…','info');
+  const step=()=>{
+    if(r>=S.rows){ S.busy=false;
+      if(wrong){ S.fails++; say(`❌ ${wrong} colonne${wrong>1?'s':''} du tableau ne correspond${wrong>1?'ent':''} pas. Regardez les ✗ et changez une pièce !`,'bad'); render(); }
+      else { say('✅ Tout correspond !','ok'); render(); setTimeout(win,500); }
+      return; }
+    Object.assign(S.inputs,rowInputs(S.ins,r));
+    const v=simulate(S.nodes,S.inputs,S.placed,false);
+    const ok=S.outs.every((o,k)=>v[o.id]===S.expected[r][k]); S.marks[r]=ok?'ok':'ko'; if(!ok) wrong++;
+    r++; render(); setTimeout(step,S.rows>4?280:420);
+  };
+  step();
+}
+
+function answer(k){
+  if(S.won) return;
+  if(k===S.L.ok){ S.won=true; win(); }
+  else { S.fails++; S.quizWrong.push(k); say('❌ Pas tout à fait… regardez encore le tableau !','bad'); render(); }
+}
+
+function win(){
+  S.won=true;
+  const st=Math.max(1,3-S.paid-(S.fails>=2?1:S.L.mode==='learn'?S.fails:0));
+  save.stars[S.i]=Math.max(st,save.stars[S.i]||0); persist(); header();
+  const last=S.i===LEVELS.length-1;
+  const m=document.createElement('div'); m.className='modal'; m.id='modal';
+  m.innerHTML=`<div class="in">
+    <h2>✅ Niveau ${S.i+1} réussi !</h2>
+    <div class="stars">${[0,1,2].map(k=>`<span class="${k<st?'':'no'}" style="animation-delay:${k*.15}s">⭐</span>`).join('')}</div>
+    <div class="reveal">${S.L.mode==='learn'?'Vous venez de découvrir :':'Ce circuit s\'appelle…'}</div>
+    <div class="name">${S.L.name}</div>
+    <p>${S.L.rule}</p>
+    <div class="btns" style="justify-content:center">
+      <button class="btn" id="mRetry">Rejouer</button>
+      ${last?'<button class="btn go" id="mHome" style="flex:none">🏆 Voir le résultat final →</button>':'<button class="btn go" id="mNext" style="flex:none">Niveau suivant →</button>'}
+    </div></div>`;
+  document.body.appendChild(m);
+  if(last) TIMER.running=false, drawTimer();
+  m.querySelector('#mRetry').onclick=()=>{m.remove();startLevel(S.i);};
+  const nx=m.querySelector('#mNext'); if(nx) nx.onclick=()=>{m.remove();startLevel(S.i+1);};
+  const hm=m.querySelector('#mHome'); if(hm) hm.onclick=()=>{m.remove();finale();};
+}
+
+
+/* ================= Écran final ================= */
+function finale(){
+  TIMER.running=false; drawTimer();
+  const used=600-TIMER.left, st=totalStars(), max=LEVELS.length*3;
+  const msg = st>=max?'Score parfait, aucune erreur : vous êtes des pros de l\'électronique !'
+            : st>=max*0.7?'Excellent travail d\'équipe, vous maîtrisez les portes logiques !'
+            : 'Mission accomplie, tous les circuits sont réparés !';
+  const names=[['NOT','NOT'],['AND','AND'],['OR','OR'],['XOR','XOR'],['XNOR','XOR'],['Multiplexeur','AND'],['Majorité','OR'],['Demi-additionneur','NOT'],['Additionneur complet','XOR']];
+  const f=document.createElement('div'); f.className='finale'; f.id='modal';
+  f.innerHTML=`<canvas></canvas><div class="card">
+    <div class="trophy">🏆</div>
+    <h2>Bravo la classe !</h2>
+    <p class="sub">${msg}</p>
+    <div class="score">
+      <div><b id="fStars">0</b>étoiles sur ${max}</div>
+      <div><b>${LEVELS.length}/${LEVELS.length}</b>circuits réparés</div>
+      <div><b>${fmt(used)}</b>de jeu</div>
+    </div>
+    <div class="learned">${names.map(([n,c],k)=>`<span style="--c:${GATES[c].c};animation-delay:${1.1+k*.12}s">✓ ${n}</span>`).join('')}</div>
+    <div class="btns" style="justify-content:center"><button class="btn" id="fHome">Accueil</button><button class="btn go" id="fAgain" style="flex:none">↺ Rejouer depuis le début</button></div>
+  </div>`;
+  document.body.appendChild(f);
+  // compteur d'étoiles animé
+  let c=0; const ce=f.querySelector('#fStars'); const iv=setInterval(()=>{ ce.textContent=c; if(c++>=st) clearInterval(iv); },70);
+  // confettis
+  const cv=f.querySelector('canvas'), ctx=cv.getContext('2d'); let W,H;
+  const size=()=>{W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio;}; size(); addEventListener('resize',size);
+  const cols=['#ffd23f','#ff9f43','#ff5c8a','#b47cff','#4da3ff','#4ade80'];
+  const P=[]; const burst=(x,n)=>{ for(let i=0;i<n;i++) P.push({x,y:H*0.25,vx:(Math.random()-.5)*22*devicePixelRatio,vy:(-Math.random()*18-6)*devicePixelRatio,w:(6+Math.random()*8)*devicePixelRatio,h:(10+Math.random()*10)*devicePixelRatio,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:cols[i%cols.length],o:1}); };
+  burst(W*.5,180); setTimeout(()=>burst(W*.2,120),400); setTimeout(()=>burst(W*.8,120),800);
+  let rain=setInterval(()=>{ for(let i=0;i<4;i++) P.push({x:Math.random()*W,y:-20,vx:(Math.random()-.5)*2,vy:Math.random()*3+2,w:8*devicePixelRatio,h:14*devicePixelRatio,r:Math.random()*6,vr:(Math.random()-.5)*.2,c:cols[Math.floor(Math.random()*cols.length)],o:1}); },120);
+  let alive=true;
+  (function loop(){ if(!alive) return; ctx.clearRect(0,0,W,H);
+    for(let i=P.length-1;i>=0;i--){ const p=P[i]; p.vy+=0.35*devicePixelRatio; p.vx*=0.99; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; if(p.vy>0) p.vy=Math.min(p.vy,6*devicePixelRatio);
+      if(p.y>H+40){P.splice(i,1);continue;}
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*2))); ctx.restore(); }
+    requestAnimationFrame(loop); })();
+  const close=()=>{ alive=false; clearInterval(rain); clearInterval(iv); removeEventListener('resize',size); f.remove(); };
+  f.querySelector('#fHome').onclick=()=>{close();showHome();};
+  f.querySelector('#fAgain').onclick=()=>{close();save.stars={};persist();Object.assign(TIMER,{left:600,running:false,started:false});drawTimer();startTimer();startLevel(0);};
+}
+
+/* ================= Clavier (prof) ================= */
+document.addEventListener('keydown',e=>{
+  if(!S||e.metaKey||e.ctrlKey) return;
+  const modal=document.getElementById('modal');
+  const k=e.key.toLowerCase();
+  if(modal){ if(k==='n'||k==='enter'){ const b=modal.querySelector('#mNext')||modal.querySelector('#mHome'); b&&b.click(); } return; }
+  const inp=S.ins.find(n=>n.name.toLowerCase()===k); if(inp){ toggleInput(inp.id); return; }
+  if(S.L.mode==='learn'){ if(/^[1-3]$/.test(k) && S.seen.every(Boolean)) answer(+k-1); return; }
+  const pieces=Object.keys(S.L.inv);
+  if(/^[1-9]$/.test(k)){
+    if(S.sel){ const sl=S.nodes.find(n=>n.kind==='slot'&&n.num===+k); if(sl){place(sl.id,S.sel);return;} }
+    if(pieces[+k-1]) selectPiece(pieces[+k-1]); return;
+  }
+  if(k==='enter') check(); else if(k==='i') hint(); else if(k==='v'){ S.placed={};S.sel=null;S.marks={};say('');render(); } else if(k==='escape'){ S.sel=null; render(); }
+});
+
+document.getElementById('hHome').onclick=showHome;
+drawTimer(); showHome();
+</script>
+</body>
+</html>
